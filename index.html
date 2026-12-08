@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校園美食抽選器｜今天吃什麼？</title>
+  <meta name="description" content="大學校園美食選擇與抽選器，支援多校切換、區域抽選、預算控制、營業時間篩選與完整菜單搜尋。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- 頂部導覽列 -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">🍱</span>
+        <div class="brand-text">
+          <h1 class="brand-title">校園今天吃什麼</h1>
+          <p class="brand-subtitle" id="headerStats">載入菜單資料中...</p>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <!-- 學校切換選單（完全動態生成） -->
+        <label class="school-picker" for="schoolSelect">
+          <span class="school-picker-icon" aria-hidden="true">🏫</span>
+          <span class="sr-only">選擇學校</span>
+          <select id="schoolSelect" class="school-select" aria-label="選擇學校"></select>
+        </label>
+
+        <!-- 深色 / 淺色切換 -->
+        <button id="themeToggle" class="icon-btn" type="button" title="切換深色／淺色模式" aria-label="切換深色／淺色模式">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 主分頁導覽 -->
+    <nav class="main-nav" aria-label="主要功能切換">
+      <div class="container main-nav-inner">
+        <button class="nav-tab active" data-tab="picker" type="button">
+          <span aria-hidden="true">🎰</span> 美食抽選器
+        </button>
+        <button class="nav-tab" data-tab="menu" type="button">
+          <span aria-hidden="true">📖</span> 完整菜單瀏覽 / 搜尋
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== 分頁一：美食抽選器 ==================== -->
+    <section id="pickerView" class="view-section active" aria-label="美食抽選器">
+      <div class="picker-layout">
+        <!-- 左側：抽選條件控制面板 -->
+        <div class="controls-column">
+          <!-- 1. 區域選擇 -->
+          <div class="card control-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="step-badge">1</span>
+                <h2>選擇餐廳區域</h2>
+              </div>
+              <div class="card-header-actions">
+                <button id="selectAllAreasBtn" class="text-btn" type="button">全選</button>
+                <button id="drawAreaBtn" class="chip-action-btn" type="button">
+                  🎲 幫我抽要去哪區
+                </button>
+              </div>
+            </div>
+
+            <div id="areaChips" class="chip-grid" role="group" aria-label="餐廳區域選擇"></div>
+
+            <!-- 區域抽選結果小橫幅 -->
+            <div id="areaDrawBanner" class="area-draw-banner hidden" aria-live="polite">
+              <div class="area-draw-text">
+                <span class="area-draw-label">區域抽選結果</span>
+                <strong id="areaDrawResultName">—</strong>
+              </div>
+              <div class="area-draw-actions">
+                <button id="lockDrawnAreaBtn" class="btn-mini btn-primary" type="button">只選這區</button>
+                <button id="redrawAreaBtn" class="btn-mini btn-ghost" type="button">重抽區域</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. 餐點類型與預算 -->
+          <div class="card control-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="step-badge">2</span>
+                <h2>餐點分類與預算</h2>
+              </div>
+            </div>
+
+            <!-- 動態分類按鈕 -->
+            <div class="sub-block">
+              <div class="sub-label-row">
+                <span class="sub-label">餐點類型（可複選）</span>
+                <span class="sub-hint" id="categoryHint">已選：全部</span>
+              </div>
+              <div id="categoryChips" class="chip-grid" role="group" aria-label="餐點分類篩選"></div>
+            </div>
+
+            <!-- 預算區間與拉桿 -->
+            <div class="sub-block">
+              <div class="sub-label-row">
+                <span class="sub-label">預算範圍</span>
+                <span class="budget-readout" id="budgetReadout">$0 ～ $120</span>
+              </div>
+
+              <div class="preset-pills" id="budgetPresets">
+                <button type="button" class="preset-pill" data-max="80">$80 內</button>
+                <button type="button" class="preset-pill" data-max="100">$100 內</button>
+                <button type="button" class="preset-pill active" data-max="120">$120 內</button>
+                <button type="button" class="preset-pill" data-max="150">$150 內</button>
+                <button type="button" class="preset-pill" data-max="200">$200 內</button>
+                <button type="button" class="preset-pill" data-max="unlimited">不限</button>
+              </div>
+
+              <div class="budget-slider-wrap">
+                <label class="sr-only" for="budgetMaxSlider">預算上限拉桿</label>
+                <input id="budgetMaxSlider" type="range" min="30" max="400" step="5" value="120" class="range-slider" />
+                <div class="slider-scale">
+                  <span id="sliderMinLabel">$30</span>
+                  <span id="sliderMidLabel">$150</span>
+                  <span id="sliderMaxLabel">$400</span>
+                </div>
+              </div>
+
+              <div class="budget-inputs-row">
+                <label class="num-input-box">
+                  <span>最低 $</span>
+                  <input id="budgetMinInput" type="number" min="0" max="500" step="5" value="0" />
+                </label>
+                <span class="range-sep">～</span>
+                <label class="num-input-box">
+                  <span>最高 $</span>
+                  <input id="budgetMaxInput" type="number" min="0" max="500" step="5" value="120" />
+                </label>
+              </div>
+
+              <label class="checkbox-row flexible-toggle">
+                <input id="includeFlexibleCheckbox" type="checkbox" checked />
+                <span>
+                  納入彈性／秤重計價店家
+                  <small id="flexibleShopsCount" class="muted-inline"></small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 3. 營業時間與排除店家 -->
+          <div class="card control-card">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="step-badge">3</span>
+                <h2>營業時間與偏好設定</h2>
+              </div>
+              <span id="referenceTimeBadge" class="time-pill">目前：載入中</span>
+            </div>
+
+            <!-- 營業時間開關 -->
+            <div class="sub-block">
+              <div class="switch-row">
+                <div class="switch-info">
+                  <strong>只抽目前營業中</strong>
+                  <small>開啟後會自動排除「🔴 休息中」的店家</small>
+                </div>
+                <label class="switch">
+                  <input id="onlyOpenSwitch" type="checkbox" checked />
+                  <span class="switch-slider"></span>
+                </label>
+              </div>
+
+              <label class="checkbox-row sub-checkbox" id="includeUnknownHoursRow">
+                <input id="includeUnknownHoursCheckbox" type="checkbox" checked />
+                <span>
+                  包含「⚪ 營業時間未提供」的店家
+                  <small class="muted-inline">（避免資料尚未補齊時抽不到）</small>
+                </span>
+              </label>
+
+              <!-- 自訂用餐時間（加分項） -->
+              <div class="custom-time-box">
+                <div class="custom-time-header">
+                  <span class="sub-label">🕒 判斷時間基準</span>
+                  <div class="segmented-mini" role="group" aria-label="時間模式">
+                    <button id="timeModeNowBtn" type="button" class="seg-btn active">現在時間</button>
+                    <button id="timeModeCustomBtn" type="button" class="seg-btn">自訂用餐時間</button>
+                  </div>
+                </div>
+
+                <div id="customTimeControls" class="custom-time-controls hidden">
+                  <div class="preset-pills mini-pills">
+                    <button type="button" class="preset-pill time-quick-btn" data-quick="tonight">今晚 18:30</button>
+                    <button type="button" class="preset-pill time-quick-btn" data-quick="tomorrow-lunch">明天中午 12:00</button>
+                    <button type="button" class="preset-pill time-quick-btn" data-quick="tomorrow-breakfast">明天早餐 08:30</button>
+                    <button type="button" class="preset-pill time-quick-btn" data-quick="weekend-lunch">週六中午 12:00</button>
+                  </div>
+                  <div class="custom-time-inputs">
+                    <select id="customDaySelect" aria-label="選擇星期">
+                      <option value="mon">週一</option>
+                      <option value="tue">週二</option>
+                      <option value="wed">週三</option>
+                      <option value="thu">週四</option>
+                      <option value="fri">週五</option>
+                      <option value="sat">週六</option>
+                      <option value="sun">週日</option>
+                    </select>
+                    <input id="customTimeInput" type="time" value="12:00" aria-label="選擇時間" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 排除特定店家入口 -->
+            <div class="sub-block exclude-block">
+              <button id="openExcludeModalBtn" class="exclude-trigger-btn" type="button">
+                <span>🚫 排除特定店家設定</span>
+                <span class="exclude-right">
+                  <span id="excludedCountBadge" class="count-pill">未排除</span>
+                  <span aria-hidden="true">›</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：抽選舞台與結果卡片 -->
+        <div class="stage-column">
+          <div class="card stage-card">
+            <!-- 雙模式切換 -->
+            <div class="mode-switcher" role="tablist" aria-label="抽選模式">
+              <button class="mode-tab active" data-mode="item" type="button" role="tab" aria-selected="true">
+                <span class="mode-title">🍜 模式 A：直接抽餐點</span>
+                <span class="mode-desc">直接決定要吃哪一道</span>
+              </button>
+              <button class="mode-tab" data-mode="shop" type="button" role="tab" aria-selected="false">
+                <span class="mode-title">🏪 模式 B：先抽店家</span>
+                <span class="mode-desc">抽出店家再看菜單挑</span>
+              </button>
+            </div>
+
+            <!-- 符合條件候選數 -->
+            <div class="pool-status-bar">
+              <div class="pool-metric">
+                <span class="pool-dot"></span>
+                <span id="poolSummaryText">計算候選池中...</span>
+              </div>
+              <button id="resetFiltersBtn" class="text-btn small" type="button">重設條件</button>
+            </div>
+
+            <!-- 主要開始抽選按鈕 -->
+            <button id="drawMainBtn" class="draw-cta-btn" type="button">
+              <span class="draw-cta-icon" aria-hidden="true">🎰</span>
+              <span id="drawMainBtnLabel">開始抽選！</span>
+            </button>
+
+            <!-- 拉霸滾動動畫視窗 -->
+            <div id="reelStage" class="reel-stage hidden" aria-live="polite">
+              <div class="reel-window">
+                <div class="reel-tag" id="reelSubText">正在隨機翻找美味中...</div>
+                <div class="reel-title" id="reelMainText">🍜 準備中</div>
+                <div class="reel-price" id="reelPriceText">—</div>
+              </div>
+            </div>
+
+            <!-- 初始空狀態 -->
+            <div id="resultPlaceholder" class="result-placeholder">
+              <div class="placeholder-emoji" aria-hidden="true">🍽️</div>
+              <h3>按下「開始抽選」，交給命運決定！</h3>
+              <p>支援跨區域混抽、預算上限篩選、營業時間過濾，不滿意隨時點「換一個」。</p>
+            </div>
+
+            <!-- 抽不到東西提示 -->
+            <div id="resultEmpty" class="result-empty hidden">
+              <div class="placeholder-emoji" aria-hidden="true">😅</div>
+              <h3>目前條件下沒有符合的餐點或店家</h3>
+              <p id="resultEmptyReason">試著調高預算、多勾幾個區域或餐點分類，或放寬營業時間與排除條件吧！</p>
+              <button id="emptyResetBtn" class="btn-secondary" type="button">一鍵放寬條件</button>
+            </div>
+
+            <!-- 抽選結果卡片容器 -->
+            <div id="resultContainer" class="result-container hidden" aria-live="polite"></div>
+
+            <!-- 最近抽選紀錄 -->
+            <div id="historySection" class="history-section hidden">
+              <div class="history-header">
+                <span>🕘 最近抽選紀錄</span>
+                <button id="clearHistoryBtn" class="text-btn small" type="button">清除</button>
+              </div>
+              <div id="historyList" class="history-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁二：完整菜單瀏覽 / 搜尋 ==================== -->
+    <section id="menuView" class="view-section" aria-label="完整菜單瀏覽與搜尋">
+      <div class="card browser-toolbar">
+        <div class="search-row">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              id="menuSearchInput"
+              type="search"
+              placeholder="搜尋店名、餐點、標籤（例如：牛肉麵、辣、素食、舒肥、珍珠）..."
+              aria-label="搜尋菜單"
+            />
+            <button id="clearSearchBtn" class="clear-search-btn hidden" type="button" aria-label="清除搜尋">✕</button>
+          </div>
+          <label class="budget-highlight-box">
+            <span>高亮預算 ≤ $</span>
+            <input id="menuHighlightBudget" type="number" min="0" max="500" step="5" value="120" />
+          </label>
+        </div>
+
+        <div class="browser-filters">
+          <div class="filter-group">
+            <span class="filter-label">區域</span>
+            <div id="menuAreaFilters" class="pill-row"></div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">分類</span>
+            <div id="menuCategoryFilters" class="pill-row"></div>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">營業狀態</span>
+            <div id="menuHoursFilters" class="pill-row">
+              <button type="button" class="filter-pill active" data-status="all">全部</button>
+              <button type="button" class="filter-pill" data-status="open">🟢 營業中</button>
+              <button type="button" class="filter-pill" data-status="closed">🔴 休息中</button>
+              <button type="button" class="filter-pill" data-status="unknown">⚪ 未提供</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="browser-meta-row">
+          <span id="menuBrowserStats" class="muted-text">顯示中...</span>
+          <span id="menuReferenceTime" class="time-pill subtle"></span>
+        </div>
+      </div>
+
+      <div id="shopGrid" class="shop-grid"></div>
+      <div id="menuEmptyState" class="card result-empty hidden">
+        <div class="placeholder-emoji" aria-hidden="true">🔎</div>
+        <h3>找不到符合條件的店家或餐點</h3>
+        <p>試試看其他關鍵字，或切換區域／分類／營業狀態篩選。</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 彈窗一：店家完整菜單檢視 ==================== -->
+  <div id="shopModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shopModalTitle">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <div class="modal-badges" id="shopModalBadges"></div>
+          <h2 id="shopModalTitle">店家名稱</h2>
+        </div>
+        <button class="modal-close-btn" data-close-modal="shopModal" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body" id="shopModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗二：排除特定店家設定 ==================== -->
+  <div id="excludeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="excludeModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="excludeModalTitle">🚫 排除特定店家</h2>
+          <p class="modal-subtitle">勾選暫時不想抽到的店家（會自動記憶在瀏覽器中）</p>
+        </div>
+        <button class="modal-close-btn" data-close-modal="excludeModal" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="exclude-modal-tools">
+          <input id="excludeSearchInput" type="search" class="mini-search" placeholder="快速篩選店家名稱..." />
+          <button id="clearAllExcludesBtn" class="btn-mini btn-ghost" type="button">全部恢復</button>
+        </div>
+        <div id="excludeShopList" class="exclude-shop-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-primary" data-close-modal="excludeModal" type="button">完成設定</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>校園美食選擇與抽選器・所有學校、區域與菜單皆從 <code>data/menuData.json</code> 動態載入</span>
+      <span id="dataUpdatedAt"></span>
+    </div>
+  </footer>
+
+  <!-- 本地 file:// 直接雙擊開啟時的後備資料載入（HTTP / GitHub Pages 會優先 fetch menuData.json） -->
+  <script src="./data/menuData.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
